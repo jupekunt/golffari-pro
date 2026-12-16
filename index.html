@@ -173,7 +173,7 @@
 
 <!-- KENTTÄ -->
 <section class="lehti" id="kentta" hidden>
-  <header><h1>Kenttä</h1><button data-sulje>Sulje</button></header>
+  <header><h1>Kenttä</h1><button id="k-valikko">Valikko</button><button id="k-kamera">Kamera</button></header>
   <div class="sis">
     <div id="k-valittu"></div>
     <div id="k-reiat" style="display:flex;flex-direction:column;gap:8px"></div>
@@ -189,7 +189,7 @@
 
 <!-- KIERROS: reikänäkymä -->
 <section class="lehti" id="reika" hidden>
-  <header><button id="r-ed" aria-label="Edellinen reikä">‹</button><h1 id="r-otsikko" style="text-align:center;font-size:18px"></h1><button id="r-seur" aria-label="Seuraava reikä">›</button><button data-sulje>Sulje</button></header>
+  <header><button id="r-ed" aria-label="Edellinen reikä">‹</button><h1 id="r-otsikko" style="text-align:center;font-size:18px"></h1><button id="r-seur" aria-label="Seuraava reikä">›</button><button id="r-kentat">Kentät</button></header>
   <div id="r-numerot">
     <div><span>ETU</span><b id="r-etu">–</b></div>
     <div class="iso"><span id="r-keskinimi">KESKI</span><b id="r-keski">–</b></div>
@@ -317,7 +317,20 @@ function greeninMatkat(g, oma) {
 }
 
 // ---------------------------------------------------------------- kamera
+let kameraAukeaa = false;
+function suljeKamera() {
+  virta?.getTracks().forEach(t => t.stop());
+  virta = null; raita = null; zoomHw = null; $('video').srcObject = null;
+}
+const kameraNakyy = () => ![...document.querySelectorAll('.lehti')].some(l => !l.hidden);
 async function avaaKamera() {
+  if (kameraAukeaa || (virta && raita?.readyState === 'live')) return;
+  kameraAukeaa = true;
+  try { await avaaKamera2(); } finally { kameraAukeaa = false; }
+  if (!kameraNakyy()) suljeKamera();           // käyttäjä ehti vaihtaa sivua sillä välin, kun lupaa kysyttiin
+}
+async function avaaKamera2() {
+  $('viesti').textContent = '';
   try {
     virta = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: 3840 }, height: { ideal: 2160 } } });
   } catch (e) {
@@ -333,7 +346,7 @@ async function avaaKamera() {
   try { await navigator.wakeLock?.request('screen'); } catch (e) {}
   asetaZoom(1);
 }
-document.addEventListener('visibilitychange', () => { if (!document.hidden) { if (!virta || raita?.readyState === 'ended') avaaKamera(); navigator.wakeLock?.request('screen').catch(() => {}); } });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { if (kameraNakyy()) avaaKamera(); navigator.wakeLock?.request('screen').catch(() => {}); } });
 
 function asetaZoom(z) {
   zoom = z;
@@ -512,8 +525,11 @@ $('p-ok').onclick = () => {
 $('mittaa').onclick = async () => { await asentolupa(); aloitaMittaus(); };
 
 // ---------------------------------------------------------------- lehdet
+// Sovellus avautuu kenttäsivulle. Kamera käynnistetään vasta, kun kameranäkymä avataan, ja sammutetaan, kun sieltä poistutaan.
+let paluu = null;                // sivu, jolta valikko avattiin ('kentta' | 'reika' | null = kameranäkymä)
 function avaaLehti(id) {
   document.querySelectorAll('.lehti').forEach(l => l.hidden = l.id !== id);
+  if (id) suljeKamera(); else avaaKamera();
   if (id === 'mailat') piirraMailat();
   if (id === 'asetukset') {
     $('a-lippu').value = A.lippu; $('a-silma').value = A.silma; $('a-muoto').value = A.muoto; $('a-maki').value = A.maki;
@@ -521,8 +537,16 @@ function avaaLehti(id) {
     $('kal-tila').textContent = (A.kalibroitu ? 'Kalibroitu' : 'Ei kalibroitu, käytössä oletusarvo') + `: kuvakulma pitkällä sivulla ${fi(kulma, 1)}°.`;
   }
 }
-document.querySelectorAll('[data-sulje]').forEach(b => b.onclick = () => { avaaLehti(null); naytaKohde(); });
-$('avaa-valikko').onclick = () => avaaLehti('valikko');
+function palaa() {             // valikosta, mailoista ja asetuksista takaisin sinne, mistä tultiin
+  if (paluu === 'reika' && R && kentta) avaaReika(R.i);
+  else if (paluu) avaaKenttalehti();
+  else { avaaLehti(null); naytaKohde(); }
+}
+document.querySelectorAll('[data-sulje]').forEach(b => b.onclick = palaa);
+$('avaa-valikko').onclick = () => { paluu = null; avaaLehti('valikko'); };
+$('k-valikko').onclick = () => { paluu = 'kentta'; avaaLehti('valikko'); };
+$('k-kamera').onclick = () => { avaaLehti(null); naytaKohde(); };
+$('r-kentat').onclick = () => avaaKenttalehti();
 $('avaa-mailat').onclick = () => avaaLehti('mailat');
 $('avaa-asetukset').onclick = () => avaaLehti('asetukset');
 $('avaa-kentta').onclick = () => { if (kentta && kierros && kierros.id === kentta.id && kentta.reiat.length) { seuraaPaikkaa(); avaaReika(kierros.reika || 0); } else avaaKenttalehti(); };
@@ -540,7 +564,10 @@ $('kalibroi').onclick = async () => {
   const korkeus = luku('k-korkeus', 0.2, 20, NaN), matka = luku('k-matka', 2, 300, NaN);
   if (!(korkeus > 0) || !(matka > 0)) { alert('Anna kohteen korkeus ja etäisyys.'); return; }
   await asentolupa();
-  avaaLehti(null); asetaZoom(1);
+  avaaLehti(null);
+  for (let i = 0; i < 80 && !($('video').videoWidth > 0); i++) await new Promise(r => setTimeout(r, 100));     // kamera käynnistyy vasta nyt
+  if (!($('video').videoWidth > 0)) return;
+  asetaZoom(1);
   setTimeout(() => aloitaMittaus({ korkeus, matka }), 150);
 };
 
@@ -850,8 +877,12 @@ addEventListener('resize', () => piirraReika());
 // ---------------------------------------------------------------- käynnistys
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 naytaKohde();
-avaaKamera();
 piirra();
+navigator.wakeLock?.request('screen').catch(() => {});
+(async () => {                   // aloitus: käynnissä oleva kierros jatkuu reikänäkymästä, muuten kenttäsivu
+  await avaaKenttalehti();
+  if (kentta && kierros && kierros.id === kentta.id && kentta.reiat.length) { seuraaPaikkaa(); avaaReika(kierros.reika || 0); }
+})();
 window.golfapuri = { etaisyysKorkeudesta, ehdotaMaila, lentorata, reikaMalli, alueenMatkat, matkaViivaan, greeninMatkat, matkaMetreina };   // testejä varten
 </script>
 </body>
