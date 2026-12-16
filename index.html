@@ -1,0 +1,858 @@
+<!DOCTYPE html>
+<html lang="fi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#0b1f14">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="kuvake.svg">
+<link rel="apple-touch-icon" href="kuvake-192.png">
+<title>Golffari Pro</title>
+<style>
+  :root { --tausta:#0b1f14; --pinta:#14301f; --reuna:#27513a; --teksti:#f2f7f3; --himmea:#a9c2b2; --korostus:#f4d35e; --punainen:#ff2d2d; --ok:#5fd38d; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; background: #000; color: var(--teksti); font: 16px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; overscroll-behavior: none; overflow: hidden; user-select: none; -webkit-user-select: none; }
+  button { font: inherit; color: inherit; border: 0; border-radius: 14px; padding: 12px 16px; background: rgba(8,24,15,.72); cursor: pointer; }
+  button.paa { background: var(--korostus); color: #2a2100; font-weight: 700; }
+  button:disabled { opacity: .4; }
+  input, select { font: inherit; color: inherit; background: #08180f; border: 1px solid var(--reuna); border-radius: 10px; padding: 10px 12px; width: 100%; }
+  [hidden] { display: none !important; }
+  .varjo { text-shadow: 0 1px 3px #000, 0 0 10px rgba(0,0,0,.8); }
+
+  #nakyma { position: fixed; inset: 0; overflow: hidden; background: #000; }
+  #video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transform-origin: 50% 50%; }
+  #piirto, #pysaytys { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; }
+  #pysaytys { background: #000; }
+
+  #yla { position: absolute; top: 0; left: 0; right: 0; display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; padding: calc(10px + env(safe-area-inset-top)) 12px 0; pointer-events: none; }
+  #yla > * { pointer-events: auto; }
+  #matka { background: rgba(8,24,15,.72); border-radius: 18px; padding: 8px 14px 10px; min-width: 132px; }
+  #matka b { font-size: 54px; line-height: 1; font-weight: 750; font-variant-numeric: tabular-nums; }
+  #matka b + span { font-size: 22px; font-weight: 600; margin-left: 3px; }
+  #matka small { display: block; font-size: 13px; color: var(--himmea); margin-top: 2px; white-space: pre-line; }
+  #maila { background: rgba(8,24,15,.72); border-radius: 18px; padding: 8px 14px 10px; text-align: right; max-width: 52%; }
+  #maila b { display: block; font-size: 28px; line-height: 1.1; font-weight: 750; color: var(--korostus); }
+  #maila small { display: block; font-size: 13px; color: var(--himmea); margin-top: 2px; white-space: pre-line; }
+
+  #zoomit { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); display: flex; flex-direction: column; gap: 8px; }
+  #zoomit button, #pzoomit button { width: 50px; height: 44px; padding: 0; border-radius: 22px; font-weight: 650; font-size: 15px; }
+  #zoomit button.valittu, #pzoomit button.valittu { background: var(--korostus); color: #2a2100; }
+
+  #ala { position: absolute; left: 0; right: 0; bottom: 0; display: flex; align-items: center; justify-content: space-between; padding: 0 18px calc(18px + env(safe-area-inset-bottom)); }
+  #ala button.sivu { width: 74px; height: 54px; padding: 0; font-weight: 650; }
+  #mittaa { width: 96px; height: 96px; border-radius: 50%; background: var(--korostus); color: #2a2100; font-weight: 800; font-size: 17px; letter-spacing: .5px; border: 4px solid rgba(0,0,0,.55); outline: 3px solid var(--korostus); padding: 0; }
+  #viesti { position: absolute; left: 14px; right: 14px; bottom: calc(132px + env(safe-area-inset-bottom)); text-align: center; font-size: 15px; font-weight: 600; pointer-events: none; }
+
+  /* pysäytetty kuva: mittaus */
+  #pohje { position: absolute; top: 0; left: 0; right: 0; padding: calc(10px + env(safe-area-inset-top)) 14px 10px; background: linear-gradient(rgba(0,0,0,.75), rgba(0,0,0,0)); pointer-events: none; }
+  #pohje b { font-size: 40px; font-weight: 750; font-variant-numeric: tabular-nums; }
+  #pohje div { font-size: 14px; color: #dfe9e2; }
+  #pzoomit { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); display: flex; flex-direction: column; gap: 8px; }
+  #pala { position: absolute; left: 0; right: 0; bottom: 0; display: flex; gap: 12px; padding: 0 16px calc(18px + env(safe-area-inset-bottom)); }
+  #pala button { flex: 1; height: 56px; font-weight: 700; }
+
+  /* lehdet (valikko, mailat, asetukset, gps) */
+  .lehti { position: fixed; inset: 0; background: var(--tausta); display: flex; flex-direction: column; z-index: 5; user-select: text; -webkit-user-select: text; }
+  .lehti header { display: flex; align-items: center; gap: 10px; padding: calc(12px + env(safe-area-inset-top)) 14px 12px; border-bottom: 1px solid var(--reuna); }
+  .lehti header h1 { font-size: 20px; margin: 0; flex: 1; }
+  .lehti header button { background: var(--pinta); padding: 9px 14px; }
+  .lehti .sis { flex: 1; overflow-y: auto; padding: 14px 14px calc(20px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 12px; }
+  .kortti { background: var(--pinta); border: 1px solid var(--reuna); border-radius: 14px; padding: 14px; }
+  .kortti h2 { font-size: 16px; margin: 0 0 8px; }
+  .himmea { color: var(--himmea); font-size: 14px; }
+  .rivi { display: flex; gap: 10px; align-items: center; }
+  .rivi > label { flex: 1; }
+  .rivi > input, .rivi > select { flex: none; width: 120px; text-align: right; }
+  .mailarivi { display: grid; grid-template-columns: 1fr 96px 44px; gap: 8px; margin-bottom: 8px; }
+  .mailarivi input:nth-child(2) { text-align: right; }
+  .mailarivi button { padding: 0; background: #08180f; border: 1px solid var(--reuna); }
+  .greeni { display: flex; align-items: center; gap: 12px; cursor: pointer; }
+  .greeni b { font-size: 26px; font-variant-numeric: tabular-nums; min-width: 82px; }
+  .greeni span { font-size: 14px; color: var(--himmea); }
+  .greeni.valittu { border-color: var(--korostus); }
+  #r-numerot { display: grid; grid-template-columns: 1fr 1.5fr 1fr; align-items: end; text-align: center; padding: 8px 10px 6px; gap: 6px; }
+  #r-numerot span { display: block; font-size: 11px; letter-spacing: 1px; color: var(--himmea); font-weight: 650; }
+  #r-numerot b { font-variant-numeric: tabular-nums; font-weight: 750; line-height: 1; font-size: 34px; }
+  #r-numerot .iso b { font-size: 68px; color: var(--korostus); }
+  #r-maila { grid-column: 1 / -1; font-size: 15px; font-weight: 600; min-height: 21px; }
+  .r-napit { display: flex; gap: 8px; padding: 6px 12px 0; }
+  .r-napit button { flex: 1; background: var(--pinta); border: 1px solid var(--reuna); padding: 11px 4px; font-size: 14px; font-weight: 600; white-space: nowrap; }
+  .r-napit button.paalla { background: var(--korostus); color: #2a2100; border-color: var(--korostus); }
+  #r-tulos { display: flex; align-items: center; gap: 10px; padding: 8px 12px calc(12px + env(safe-area-inset-bottom)); }
+  #r-tulos button { width: 52px; height: 44px; padding: 0; font-size: 24px; font-weight: 700; background: var(--pinta); border: 1px solid var(--reuna); }
+  #r-tulos b { font-size: 28px; min-width: 34px; text-align: center; font-variant-numeric: tabular-nums; }
+  button.leveä { width: 100%; background: var(--pinta); border: 1px solid var(--reuna); text-align: left; }
+</style>
+</head>
+<body>
+
+<div id="nakyma">
+  <video id="video" playsinline muted autoplay></video>
+  <canvas id="piirto"></canvas>
+
+  <div id="yla">
+    <div id="matka" class="varjo"><b id="matka-luku">–</b><span>m</span><small id="matka-lisa">Tähtää lippuun ja paina Mittaa</small></div>
+    <div id="maila" hidden><b id="maila-nimi"></b><small id="maila-lisa"></small></div>
+  </div>
+
+  <div id="zoomit"></div>
+  <div id="viesti" class="varjo"></div>
+
+  <div id="ala">
+    <button class="sivu" id="avaa-kentta">Kenttä</button>
+    <button id="mittaa">MITTAA</button>
+    <button class="sivu" id="avaa-valikko">Valikko</button>
+  </div>
+
+  <!-- pysäytetty kuva -->
+  <div id="mittaus" hidden style="position:absolute;inset:0">
+    <canvas id="pysaytys"></canvas>
+    <div id="pohje" class="varjo"><b id="p-luku">–</b> <span style="font-size:20px">m</span><div id="p-teksti"></div></div>
+    <div id="pzoomit"></div>
+    <div id="pala"><button id="p-peru">Peruuta</button><button id="p-ok" class="paa">Hyväksy</button></div>
+  </div>
+</div>
+
+<!-- VALIKKO -->
+<section class="lehti" id="valikko" hidden>
+  <header><h1>Golffari Pro</h1><button data-sulje>Sulje</button></header>
+  <div class="sis">
+    <button class="leveä" id="avaa-mailat"><b>Mailat</b><div class="himmea">Omat lyöntipituudet, joista mailaehdotus lasketaan</div></button>
+    <button class="leveä" id="avaa-asetukset"><b>Asetukset ja kalibrointi</b><div class="himmea">Lipun korkeus, lyönnin muoto, kameran kalibrointi</div></button>
+    <button class="leveä" id="syota-matka"><b>Syötä etäisyys käsin</b><div class="himmea">Esimerkiksi väylämerkistä tai laseretäisyysmittarista</div></button>
+    <div class="kortti himmea">
+      <b style="color:var(--teksti)">Näin mittaat kameralla</b>
+      <ol style="margin:6px 0 0;padding-left:20px">
+        <li>Tähtää ristikko lippuun ja paina Mittaa. Kuva pysähtyy.</li>
+        <li>Vedä ylempi viiva lipun yläpäähän ja alempi viiva lipputangon juureen. Suurenna tarvittaessa.</li>
+        <li>Hyväksy. Näet etäisyyden, mailaehdotuksen ja punaisen lyöntilinjan.</li>
+      </ol>
+      <p style="margin:8px 0 0">Kamera mittaa lipputangon korkeudesta, joten tarkkuus heikkenee matkan kasvaessa. Kenttäkartan GPS-mittaus on pitkillä matkoilla tarkempi. Kilpailuissa etäisyyttä mittaavien laitteiden käyttö riippuu paikallissäännöistä.</p>
+    </div>
+  </div>
+</section>
+
+<!-- MAILAT -->
+<section class="lehti" id="mailat" hidden>
+  <header><h1>Mailat</h1><button data-sulje>Valmis</button></header>
+  <div class="sis">
+    <div class="himmea">Kirjoita jokaiselle mailalle oma tavallinen lyöntipituutesi metreinä (pallon lento). Oletusarvot ovat vain esimerkkejä.</div>
+    <div id="mailalista"></div>
+    <button id="lisaa-maila" class="leveä">+ Lisää maila</button>
+    <button id="oletusmailat" class="leveä himmea">Palauta esimerkkiarvot</button>
+  </div>
+</section>
+
+<!-- ASETUKSET -->
+<section class="lehti" id="asetukset" hidden>
+  <header><h1>Asetukset</h1><button data-sulje>Valmis</button></header>
+  <div class="sis">
+    <div class="kortti">
+      <h2>Mittaus</h2>
+      <div class="rivi"><label for="a-lippu">Lipputangon korkeus, m</label><input id="a-lippu" type="number" inputmode="decimal" step="0.01"></div>
+      <div class="himmea" style="margin:6px 0 10px">Yleisin korkeus on noin 2,13 m (7 jalkaa), mutta se vaihtelee kentittäin. Tarkista omalta kentältäsi.</div>
+      <div class="rivi"><label for="a-silma">Kameran korkeus maasta, m</label><input id="a-silma" type="number" inputmode="decimal" step="0.05"></div>
+    </div>
+    <div class="kortti">
+      <h2>Lyönti</h2>
+      <div class="rivi"><label for="a-muoto">Lyönnin muoto</label>
+        <select id="a-muoto"><option value="suora">Suora</option><option value="draw">Draw (kaartaa vasemmalle)</option><option value="fade">Fade (kaartaa oikealle)</option></select></div>
+      <div class="rivi" style="margin-top:10px"><label for="a-maki">Huomioi korkeusero mailassa</label>
+        <select id="a-maki"><option value="1">Kyllä</option><option value="0">Ei</option></select></div>
+    </div>
+    <div class="kortti">
+      <h2>Kameran kalibrointi</h2>
+      <div class="himmea" id="kal-tila"></div>
+      <div class="himmea" style="margin:6px 0 10px">Kalibrointi kertoo ohjelmalle kamerasi kuvakulman. Ilman sitä etäisyys voi heittää 10–20 %. Valitse kohde, jonka korkeuden tiedät (esim. ovi 2,04 m tai lipputanko), mene siitä tunnetulle etäisyydelle (10–30 m) ja mittaa.</div>
+      <div class="rivi"><label for="k-korkeus">Kohteen korkeus, m</label><input id="k-korkeus" type="number" inputmode="decimal" step="0.01" value="2.04"></div>
+      <div class="rivi" style="margin-top:8px"><label for="k-matka">Etäisyys kohteeseen, m</label><input id="k-matka" type="number" inputmode="decimal" step="0.1" value="15"></div>
+      <button class="paa" id="kalibroi" style="width:100%;margin-top:12px">Kalibroi</button>
+    </div>
+  </div>
+</section>
+
+<!-- KENTTÄ -->
+<section class="lehti" id="kentta" hidden>
+  <header><h1>Kenttä</h1><button data-sulje>Sulje</button></header>
+  <div class="sis">
+    <div id="k-valittu"></div>
+    <div id="k-reiat" style="display:flex;flex-direction:column;gap:8px"></div>
+    <div class="kortti">
+      <h2 id="k-otsikko">Suomen golfkentät</h2>
+      <div style="display:flex;gap:8px"><input id="k-haku" type="search" placeholder="Hae nimellä tai paikkakunnalla" enterkeyhint="search"><button id="k-lahin" style="flex:none;background:#08180f;border:1px solid var(--reuna)">Lähimmät</button></div>
+      <div id="k-tila" class="himmea" style="margin-top:8px"></div>
+    </div>
+    <div id="k-lista" style="display:flex;flex-direction:column;gap:8px"></div>
+    <div class="himmea">Kartat: © OpenStreetMapin tekijät (ODbL). Kenttäkartat kulkevat sovelluksen mukana, eikä sijaintiasi lähetetä mihinkään. Kartan tarkkuus riippuu siitä, miten huolellisesti kenttä on piirretty. <span id="k-paivitetty"></span></div>
+  </div>
+</section>
+
+<!-- KIERROS: reikänäkymä -->
+<section class="lehti" id="reika" hidden>
+  <header><button id="r-ed" aria-label="Edellinen reikä">‹</button><h1 id="r-otsikko" style="text-align:center;font-size:18px"></h1><button id="r-seur" aria-label="Seuraava reikä">›</button><button data-sulje>Sulje</button></header>
+  <div id="r-numerot">
+    <div><span>ETU</span><b id="r-etu">–</b></div>
+    <div class="iso"><span id="r-keskinimi">KESKI</span><b id="r-keski">–</b></div>
+    <div><span>TAKA</span><b id="r-taka">–</b></div>
+    <div id="r-maila"></div>
+  </div>
+  <canvas id="r-kartta" style="flex:1;min-height:0;width:100%;touch-action:none;display:block"></canvas>
+  <div id="r-tiedot" class="himmea" style="padding:6px 14px 0;white-space:pre-line;min-height:22px"></div>
+  <div class="r-napit">
+    <button id="r-lyonti">Mittaa lyönti</button>
+    <button id="r-nakyma">Koko väylä</button>
+    <button id="r-tyhjenna">Tyhjennä</button>
+    <button id="r-kamera">Kamera</button>
+  </div>
+  <div id="r-tulos">
+    <span class="himmea">Lyönnit</span><button id="r-miinus">−</button><b id="r-lyonnit">–</b><button id="r-plus">+</button>
+    <button id="r-yhteensa" style="flex:1;width:auto;height:44px;font-size:14px;font-weight:600;text-align:right;padding:0 12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"></button>
+  </div>
+</section>
+
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const fi = (x, n = 0) => Number(x).toFixed(n).replace('.', ',');
+const rajaa = (x, a, b) => Math.max(a, Math.min(b, x));
+
+// ---------------------------------------------------------------- asetukset
+const OLETUSMAILAT = [['Draiveri', 200], ['Puu 3', 180], ['Puu 5', 165], ['Hybridi', 155], ['Rauta 5', 145], ['Rauta 6', 135], ['Rauta 7', 125],
+  ['Rauta 8', 115], ['Rauta 9', 105], ['PW', 95], ['GW', 80], ['SW', 65], ['LW', 50]].map(([nimi, m]) => ({ nimi, m }));
+const OLETUS = { mailat: OLETUSMAILAT, lippu: 2.13, silma: 1.5, muoto: 'suora', maki: 1, fSuhde: 0.80, kalibroitu: false };
+let A = Object.assign({}, OLETUS, { mailat: OLETUSMAILAT.map(m => ({ ...m })) });
+try { Object.assign(A, JSON.parse(localStorage.getItem('golfapuri') || '{}')); } catch (e) {}
+const talleta = () => localStorage.setItem('golfapuri', JSON.stringify(A));
+
+// ---------------------------------------------------------------- tila
+let kohde = null;        // { m, tapa: 'kamera'|'gps'|'käsin', virhe, korkeusero, nimi, etu, taka }
+let virta = null, raita = null, zoomHw = null;      // zoomHw: { min, max, perus } jos kamera tukee
+let zoom = 1, zoomCss = 1, zoomLaite = 1;
+let kallistus = null, kallistusAika = 0;            // kameran akselin kulma vaakatasosta (rad, ylös positiivinen)
+
+// ---------------------------------------------------------------- laskenta (puhtaat funktiot, testattavissa)
+// etäisyys kohteen tunnetusta korkeudesta: korkeus (m), polttoväli (px), korkeus kuvassa (px)
+function etaisyysKorkeudesta(korkeusM, fPx, korkeusPx) { return korkeusPx > 0 ? korkeusM * fPx / korkeusPx : NaN; }
+
+// mailaehdotus: lähinnä pelattavaa matkaa oleva maila
+function ehdotaMaila(mailat, m) {
+  const l = mailat.filter(x => x.nimi && x.m > 0).sort((a, b) => b.m - a.m);
+  if (!l.length || !(m > 0)) return null;
+  let paras = l[0];
+  for (const x of l) if (Math.abs(x.m - m) < Math.abs(paras.m - m)) paras = x;
+  const ero = paras.m - m, i = l.indexOf(paras);
+  let lisa;
+  if (m > l[0].m + 7) lisa = `Ei yllä: jää noin ${Math.round(m - l[0].m)} m vajaaksi`;
+  else if (m < l[l.length - 1].m - 7) lisa = `Vajaa lyönti, noin ${Math.round(100 * m / paras.m)} % täydestä`;
+  else if (Math.abs(ero) <= 3) lisa = `Täysi lyönti ${paras.m} m`;
+  else if (ero > 0) lisa = `Täysi ${paras.m} m: lyö hieman kevyemmin` + (l[i + 1] ? `\ntai ${l[i + 1].nimi} täysillä (${l[i + 1].m} m)` : '');
+  else lisa = `Täysi ${paras.m} m: jää ${Math.round(-ero)} m lyhyeksi` + (l[i - 1] ? `\ntai ${l[i - 1].nimi} kevyesti (${l[i - 1].m} m)` : '');
+  return { maila: paras, lisa };
+}
+
+// lentorata kuvaruudulla. Kamera on origossa ja katsoo kohteeseen, joka on matkan d päässä ja korkeuseron dh verran ylempänä kuin oma maa.
+// Palauttaa pisteet [{u, v, z}] ruudun koordinaateissa; (cu, cv) = kohteen paikka ruudulla, f = polttoväli ruudun pikseleinä.
+const lakikorkeus = d => rajaa(d * 0.13, 3, 24);          // arvio harrastajan lyönnin lakikorkeudesta, m
+function lentorata(d, dh, silma, f, cu, cv, muoto, n = 60) {
+  const beeta = Math.atan2(silma - dh, d);                       // kohde on tämän verran vaakatason alapuolella
+  const sb = Math.sin(beeta), cb = Math.cos(beeta);
+  const laki = lakikorkeus(d), kaari = (muoto === 'draw' ? 1 : muoto === 'fade' ? -1 : 0) * 0.025 * d;
+  const ulos = [];
+  const askeleet = [];                                           // alku tiheämmin: lähellä viiva liikkuu ruudulla nopeasti
+  for (let i = 1; i < 12; i++) askeleet.push(i / (12 * n));
+  for (let i = 1; i <= n; i++) askeleet.push(i / n);
+  for (const s of askeleet) {
+    const s2 = Math.pow(s, 1.15);                     // lakipiste hieman puolivälin jälkeen
+    const X = kaari * Math.sin(Math.PI * s), Y = -silma + dh * s + laki * 4 * s2 * (1 - s2), Z = d * s;
+    const zc = -Y * sb + Z * cb, yc = Y * cb + Z * sb;
+    if (zc < 0.4) continue;                                      // kameran takana tai aivan jaloissa
+    ulos.push({ u: cu + f * X / zc, v: cv - f * yc / zc, z: zc });
+  }
+  return ulos;
+}
+
+// GPS
+function matkaMetreina(a, b) {
+  const R = 6371008.8, r = Math.PI / 180, dLat = (b.lat - a.lat) * r, dLon = (b.lon - a.lon) * r;
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin(dLon / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(h));
+}
+// Yhden reiän malli metreinä: origo tiillä, w-akseli tiiltä greenille, u-akseli siitä oikealle.
+function reikaMalli(kentta, i) {
+  const r = kentta.reiat[i], o = r.viiva[0], K = Math.cos(o[0] * Math.PI / 180), M = 111320;
+  const xy = q => [(q[1] - o[1]) * M * K, (q[0] - o[0]) * M];
+  const keski = q => [q.reduce((a, b) => a + b[0], 0) / q.length, q.reduce((a, b) => a + b[1], 0) / q.length];
+  const raaka = r.viiva.map(xy), loppu = raaka[raaka.length - 1];
+  let green = null, pm = 45;
+  for (const a of kentta.alueet) if (a.t === 'green') {
+    const q = a.p.map(xy), c = keski(q), d = Math.hypot(c[0] - loppu[0], c[1] - loppu[1]);
+    if (d < pm) { pm = d; green = { q, c, ll: a.p }; }
+  }
+  const maaliXY = green ? green.c : loppu, th = Math.atan2(maaliXY[0], maaliXY[1]) || 0, ct = Math.cos(th), st = Math.sin(th);
+  const uw = q => [q[0] * ct - q[1] * st, q[0] * st + q[1] * ct];
+  const ll2uw = q => uw(xy(q));
+  const uw2ll = q => { const x = q[0] * ct + q[1] * st, y = -q[0] * st + q[1] * ct; return [o[0] + y / M, o[1] + x / (M * K)]; };
+  const viiva = raaka.map(uw);
+  let pituus = 0; for (let j = 1; j < viiva.length; j++) pituus += Math.hypot(viiva[j][0] - viiva[j - 1][0], viiva[j][1] - viiva[j - 1][1]);
+  const alueet = kentta.alueet.map(a => ({ t: a.t, q: a.p.map(ll2uw) }));
+  const kaikki = viiva.concat(green ? green.q.map(uw) : []);
+  const raja = { u0: Math.min(...kaikki.map(q => q[0])) - 45, u1: Math.max(...kaikki.map(q => q[0])) + 45, w0: Math.min(...kaikki.map(q => q[1])) - 25, w1: Math.max(...kaikki.map(q => q[1])) + 30 };
+  return { r, viiva, pituus, maali: uw(maaliXY), green: green ? { q: green.q.map(uw), ll: green.ll } : null, alueet, raja, ll2uw, uw2ll };
+}
+// pisteen etäisyys murtoviivasta
+function matkaViivaan(p, viiva) {
+  let paras = Infinity;
+  for (let i = 1; i < viiva.length; i++) {
+    const a = viiva[i - 1], b = viiva[i], dx = b[0] - a[0], dy = b[1] - a[1], l2 = dx * dx + dy * dy;
+    const t = l2 ? Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / l2)) : 0;
+    paras = Math.min(paras, Math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dy));
+  }
+  return paras;
+}
+// etäisyydet pisteestä (u,w) monikulmion lähimpään ja kaukaisimpaan kohtaan
+function alueenMatkat(q, p) { const m = q.map(x => Math.hypot(x[0] - p[0], x[1] - p[1])); return { lahin: Math.min(...m), kaukaisin: Math.max(...m) }; }
+function greeninMatkat(g, oma) {
+  const m = g.reuna.map(p => matkaMetreina(oma, p));
+  return { keski: matkaMetreina(oma, g), etu: Math.min(...m), taka: Math.max(...m) };
+}
+
+// ---------------------------------------------------------------- kamera
+async function avaaKamera() {
+  try {
+    virta = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: 3840 }, height: { ideal: 2160 } } });
+  } catch (e) {
+    $('viesti').textContent = 'Kamera ei auennut (' + e.message + '). Voit silti käyttää kenttäkarttaa ja syöttää etäisyyden käsin.';
+    return;
+  }
+  $('video').srcObject = virta;
+  raita = virta.getVideoTracks()[0];
+  try {
+    const k = raita.getCapabilities?.().zoom, nyt = raita.getSettings?.().zoom;
+    if (k && k.max > k.min) zoomHw = { min: k.min, max: k.max, perus: nyt || k.min };
+  } catch (e) {}
+  try { await navigator.wakeLock?.request('screen'); } catch (e) {}
+  asetaZoom(1);
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { if (!virta || raita?.readyState === 'ended') avaaKamera(); navigator.wakeLock?.request('screen').catch(() => {}); } });
+
+function asetaZoom(z) {
+  zoom = z;
+  zoomLaite = zoomHw ? rajaa(z, 1, zoomHw.max / zoomHw.perus) : 1;     // kameran oma zoom niin pitkälle kuin riittää
+  zoomCss = z / zoomLaite;                                             // loput näytön suurennuksena
+  if (zoomHw) raita.applyConstraints({ advanced: [{ zoom: zoomHw.perus * zoomLaite }] }).catch(() => { zoomLaite = 1; zoomCss = z; $('video').style.transform = `scale(${zoomCss})`; });
+  $('video').style.transform = `scale(${zoomCss})`;
+  document.querySelectorAll('#zoomit button').forEach(b => b.classList.toggle('valittu', +b.dataset.z === z));
+}
+for (const z of [1, 2, 4]) { const b = document.createElement('button'); b.textContent = z + '×'; b.dataset.z = z; b.onclick = () => asetaZoom(z); $('zoomit').append(b); }
+
+// videokuvan mittakaava ruudulla (object-fit: cover) ja polttoväli pikseleinä
+function kuvanSovitus() {
+  const v = $('video'), W = innerWidth, H = innerHeight, vw = v.videoWidth || 1920, vh = v.videoHeight || 1080;
+  return { vw, vh, W, H, k: Math.max(W / vw, H / vh) };
+}
+const fKuvassa = (vw, vh) => A.fSuhde * Math.max(vw, vh) * zoomLaite;      // polttoväli videoruudun pikseleinä
+
+// ---------------------------------------------------------------- asentoanturi: kameran kallistus
+function asentolupa() { try { if (typeof DeviceOrientationEvent?.requestPermission === 'function') return DeviceOrientationEvent.requestPermission().catch(() => {}); } catch (e) {} }
+addEventListener('deviceorientation', e => {
+  if (e.beta == null || e.gamma == null) return;
+  const r = Math.PI / 180;
+  kallistus = Math.asin(rajaa(-Math.cos(e.beta * r) * Math.cos(e.gamma * r), -1, 1));   // takakameran akselin pystykomponentti
+  kallistusAika = Date.now();
+});
+const kallistusNyt = () => (kallistus != null && Date.now() - kallistusAika < 2000) ? kallistus : null;
+
+// ---------------------------------------------------------------- päänäkymän piirto
+const piirto = $('piirto'), px = piirto.getContext('2d');
+function piirra() {
+  requestAnimationFrame(piirra);
+  if (!$('mittaus').hidden || document.hidden) return;
+  const dpr = Math.min(devicePixelRatio || 1, 2), W = innerWidth, H = innerHeight;
+  if (piirto.width !== Math.round(W * dpr) || piirto.height !== Math.round(H * dpr)) { piirto.width = Math.round(W * dpr); piirto.height = Math.round(H * dpr); }
+  px.setTransform(dpr, 0, 0, dpr, 0, 0);
+  px.clearRect(0, 0, W, H);
+  const cu = W / 2, cv = H / 2;
+  if (kohde) {
+    const s = kuvanSovitus(), f = fKuvassa(s.vw, s.vh) * s.k * zoomCss;
+    const pist = lentorata(kohde.m, kohde.korkeusero || 0, A.silma, f, cu, cv, A.muoto);
+    px.lineCap = 'round'; px.lineJoin = 'round';
+    for (const [vari, lisa] of [['rgba(0,0,0,.45)', 4], ['#ff2d2d', 0]]) {         // tumma reunus, sitten punainen viiva
+      px.strokeStyle = vari;
+      for (let i = 1; i < pist.length; i++) {
+        const a = pist[i - 1], b = pist[i];
+        if ((a.v > H + 200 && b.v > H + 200) || Math.abs(a.u - cu) > 4 * W) continue;
+        px.lineWidth = rajaa(f * 0.16 / b.z, 3, 13) + lisa;                        // lähellä paksu, kaukana ohut
+        px.beginPath(); px.moveTo(a.u, a.v); px.lineTo(b.u, b.v); px.stroke();
+      }
+    }
+    const ylin = pist.reduce((a, b) => b.v < a.v ? b : a, pist[0]);                // lakipiste näkyviin, jos se on ruudulla
+    if (ylin && ylin.v > 70 && ylin.v < cv - 40 && Math.abs(ylin.u - cu) < W / 2 - 50) {
+      px.font = '700 13px system-ui, sans-serif'; px.fillStyle = '#fff'; px.shadowColor = '#000'; px.shadowBlur = 5;
+      px.fillText(`laki noin ${Math.round(lakikorkeus(kohde.m))} m`, ylin.u + 12, ylin.v + 4); px.shadowBlur = 0;
+    }
+    px.strokeStyle = '#ff2d2d'; px.lineWidth = 3;                                  // alastulopaikka
+    px.beginPath(); px.ellipse(cu, cv, 16, 6, 0, 0, 7); px.stroke();
+  }
+  // tähtäin
+  px.strokeStyle = 'rgba(255,255,255,.95)'; px.lineWidth = 2; px.shadowColor = '#000'; px.shadowBlur = 4;
+  px.beginPath();
+  px.moveTo(cu - 26, cv); px.lineTo(cu - 8, cv); px.moveTo(cu + 8, cv); px.lineTo(cu + 26, cv);
+  px.moveTo(cu, cv - 26); px.lineTo(cu, cv - 8); px.moveTo(cu, cv + 8); px.lineTo(cu, cv + 26);
+  px.stroke(); px.shadowBlur = 0;
+}
+
+function naytaKohde() {
+  if (!kohde) { $('matka-luku').textContent = '–'; $('matka-lisa').textContent = 'Tähtää lippuun ja paina Mittaa'; $('maila').hidden = true; return; }
+  $('matka-luku').textContent = Math.round(kohde.m);
+  const rivit = [];
+  const dh = kohde.korkeusero, pelaa = kohde.m + (A.maki == 1 && dh ? dh : 0);
+  if (kohde.tapa === 'kamera') rivit.push(`kamera ±${Math.max(1, Math.round(kohde.virhe))} m` + (A.kalibroitu ? '' : ' · kalibroimatta'));
+  if (kohde.tapa === 'gps') rivit.push((kohde.nimi || 'Greenin keskelle') + (kohde.tarkkuus ? ` · GPS ±${Math.round(kohde.tarkkuus)} m` : ''), `etureuna ${Math.round(kohde.etu)} · takareuna ${Math.round(kohde.taka)}`);
+  if (kohde.tapa === 'käsin') rivit.push('syötetty käsin');
+  if (dh != null && Math.abs(dh) >= 1) rivit.push(`${dh > 0 ? 'ylämäkeä' : 'alamäkeä'} ${fi(Math.abs(dh))} m` + (A.maki == 1 ? ` · pelaa kuin ${Math.round(pelaa)} m` : ''));
+  $('matka-lisa').textContent = rivit.join('\n');
+  const e = ehdotaMaila(A.mailat, pelaa);
+  $('maila').hidden = !e;
+  if (e) { $('maila-nimi').textContent = e.maila.nimi; $('maila-lisa').textContent = e.lisa; }
+}
+
+// ---------------------------------------------------------------- mittaus pysäytetystä kuvasta
+// Kuva pysäytetään, ja käyttäjä vetää kaksi vaakaviivaa: lipun yläpää ja tangon juuri. Viivojen paikat ovat videoruudun pikseleinä.
+let M = null;      // { kuva, vw, vh, f, kallistus, yYla, yAla, kx, ky, z, kalibrointi }
+const pys = $('pysaytys'), pp = pys.getContext('2d');
+async function aloitaMittaus(kalibrointi = null) {
+  const v = $('video');
+  if (!v.videoWidth) { $('viesti').textContent = 'Kamera ei ole vielä valmis.'; return; }
+  const kuva = document.createElement('canvas'); kuva.width = v.videoWidth; kuva.height = v.videoHeight;
+  kuva.getContext('2d').drawImage(v, 0, 0);
+  const vw = kuva.width, vh = kuva.height, s = kuvanSovitus();
+  const alku = 60 / (s.k * 3);                                  // viivat aluksi 60 ruutupikselin päässä toisistaan 3× suurennoksella
+  M = { kuva, vw, vh, zoomLaite, kallistus: kallistusNyt(), yYla: vh / 2 - alku, yAla: vh / 2, kx: vw / 2, ky: vh / 2 - alku / 2, z: 3, kalibrointi, tartunta: null };
+  $('mittaus').hidden = false;
+  $('p-teksti').textContent = kalibrointi ? `Vedä viivat kohteen yläreunaan ja alareunaan (${fi(kalibrointi.korkeus, 2)} m, etäisyys ${fi(kalibrointi.matka, 1)} m).`
+                                           : 'Vedä ylempi viiva lipun yläpäähän ja alempi tangon juureen.';
+  asetaPZoom(3);
+  piirraMittaus();
+}
+function mittausSovitus() {       // videoruudun pikseli -> ruudun pikseli pysäytysnäkymässä
+  const W = innerWidth, H = innerHeight, k = Math.max(W / M.vw, H / M.vh) * M.z;
+  return { W, H, k, x0: W / 2 - M.kx * k, y0: H / 2 - M.ky * k };
+}
+function mittausTulos() {
+  const korkeusPx = Math.abs(M.yAla - M.yYla), f = A.fSuhde * Math.max(M.vw, M.vh) * M.zoomLaite;
+  if (M.kalibrointi) return { korkeusPx, fSuhde: korkeusPx * M.kalibrointi.matka / (M.kalibrointi.korkeus * Math.max(M.vw, M.vh) * M.zoomLaite) };
+  const m = etaisyysKorkeudesta(A.lippu, f, korkeusPx);
+  let korkeusero = null;
+  if (M.kallistus != null) {                                    // tangon juuren korkeus omiin jalkoihin nähden
+    const kulma = M.kallistus + Math.atan((M.vh / 2 - Math.max(M.yAla, M.yYla)) / f);
+    korkeusero = A.silma + m * Math.tan(kulma);
+    if (!(Math.abs(korkeusero) < 0.3 * m)) korkeusero = null;
+  }
+  return { korkeusPx, m, virhe: m * 1.5 / Math.max(korkeusPx, 1), korkeusero };
+}
+function piirraMittaus() {
+  if (!M) return;
+  const dpr = Math.min(devicePixelRatio || 1, 2), s = mittausSovitus();
+  if (pys.width !== Math.round(s.W * dpr) || pys.height !== Math.round(s.H * dpr)) { pys.width = Math.round(s.W * dpr); pys.height = Math.round(s.H * dpr); }
+  pp.setTransform(dpr, 0, 0, dpr, 0, 0);
+  pp.fillStyle = '#000'; pp.fillRect(0, 0, s.W, s.H);
+  pp.imageSmoothingEnabled = M.z < 6;
+  pp.drawImage(M.kuva, s.x0, s.y0, M.vw * s.k, M.vh * s.k);
+  for (const [y, nimi] of [[M.yYla, M.kalibrointi ? 'YLÄREUNA' : 'LIPUN YLÄPÄÄ'], [M.yAla, M.kalibrointi ? 'ALAREUNA' : 'TANGON JUURI']]) {
+    const sy = s.y0 + y * s.k, vali = 26;
+    pp.strokeStyle = 'rgba(0,0,0,.6)'; pp.lineWidth = 4;
+    pp.beginPath(); pp.moveTo(0, sy); pp.lineTo(s.W / 2 - vali, sy); pp.moveTo(s.W / 2 + vali, sy); pp.lineTo(s.W, sy); pp.stroke();
+    pp.strokeStyle = '#f4d35e'; pp.lineWidth = 2;
+    pp.beginPath(); pp.moveTo(0, sy); pp.lineTo(s.W / 2 - vali, sy); pp.moveTo(s.W / 2 + vali, sy); pp.lineTo(s.W, sy); pp.stroke();
+    pp.font = '700 12px system-ui, sans-serif'; pp.fillStyle = '#f4d35e'; pp.shadowColor = '#000'; pp.shadowBlur = 4;
+    pp.fillText(nimi, 12, sy + (nimi.includes('YLÄ') ? -8 : 18)); pp.shadowBlur = 0;
+  }
+  const t = mittausTulos();
+  if (M.kalibrointi) $('p-luku').textContent = fi(t.korkeusPx, 0), $('p-luku').nextElementSibling.textContent = 'px';
+  else { $('p-luku').textContent = isFinite(t.m) ? Math.round(t.m) : '–'; $('p-luku').nextElementSibling.textContent = `m  ±${Math.max(1, Math.round(t.virhe))}`; }
+}
+function asetaPZoom(z) {
+  M.z = z;
+  document.querySelectorAll('#pzoomit button').forEach(b => b.classList.toggle('valittu', +b.dataset.z === z));
+  piirraMittaus();
+}
+for (const z of [1, 3, 6, 12]) { const b = document.createElement('button'); b.textContent = z + '×'; b.dataset.z = z; b.onclick = () => asetaPZoom(z); $('pzoomit').append(b); }
+
+pys.addEventListener('pointerdown', e => {
+  const s = mittausSovitus(), y = (e.clientY - s.y0) / s.k;
+  const dYla = Math.abs(y - M.yYla) * s.k, dAla = Math.abs(y - M.yAla) * s.k;
+  M.tartunta = { mika: Math.min(dYla, dAla) < 44 ? (dYla <= dAla ? 'yYla' : 'yAla') : 'siirto', x: e.clientX, y: e.clientY };
+  pys.setPointerCapture(e.pointerId);
+});
+pys.addEventListener('pointermove', e => {
+  if (!M?.tartunta) return;
+  const s = mittausSovitus(), t = M.tartunta, dx = (e.clientX - t.x) / s.k, dy = (e.clientY - t.y) / s.k;
+  t.x = e.clientX; t.y = e.clientY;
+  if (t.mika === 'siirto') { M.kx = rajaa(M.kx - dx, 0, M.vw); M.ky = rajaa(M.ky - dy, 0, M.vh); }
+  else M[t.mika] = rajaa(M[t.mika] + dy, 0, M.vh);
+  piirraMittaus();
+});
+for (const n of ['pointerup', 'pointercancel']) pys.addEventListener(n, () => { if (M) M.tartunta = null; });
+
+$('p-peru').onclick = () => { M = null; $('mittaus').hidden = true; };
+$('p-ok').onclick = () => {
+  const t = mittausTulos();
+  if (t.korkeusPx < 3) { $('p-teksti').textContent = 'Viivat ovat liian lähellä toisiaan. Suurenna kuvaa ja vedä viivat lipun päihin.'; return; }
+  if (M.kalibrointi) {
+    A.fSuhde = t.fSuhde; A.kalibroitu = true; talleta();
+    M = null; $('mittaus').hidden = true; avaaLehti('asetukset');
+    return;
+  }
+  kohde = { m: t.m, tapa: 'kamera', virhe: t.virhe, korkeusero: t.korkeusero };
+  lopetaGps();
+  M = null; $('mittaus').hidden = true;
+  $('viesti').textContent = '';
+  naytaKohde();
+};
+$('mittaa').onclick = async () => { await asentolupa(); aloitaMittaus(); };
+
+// ---------------------------------------------------------------- lehdet
+function avaaLehti(id) {
+  document.querySelectorAll('.lehti').forEach(l => l.hidden = l.id !== id);
+  if (id === 'mailat') piirraMailat();
+  if (id === 'asetukset') {
+    $('a-lippu').value = A.lippu; $('a-silma').value = A.silma; $('a-muoto').value = A.muoto; $('a-maki').value = A.maki;
+    const kulma = 2 * Math.atan(0.5 / A.fSuhde) * 180 / Math.PI;
+    $('kal-tila').textContent = (A.kalibroitu ? 'Kalibroitu' : 'Ei kalibroitu, käytössä oletusarvo') + `: kuvakulma pitkällä sivulla ${fi(kulma, 1)}°.`;
+  }
+}
+document.querySelectorAll('[data-sulje]').forEach(b => b.onclick = () => { avaaLehti(null); naytaKohde(); });
+$('avaa-valikko').onclick = () => avaaLehti('valikko');
+$('avaa-mailat').onclick = () => avaaLehti('mailat');
+$('avaa-asetukset').onclick = () => avaaLehti('asetukset');
+$('avaa-kentta').onclick = () => { if (kentta && kierros && kierros.id === kentta.id && kentta.reiat.length) { seuraaPaikkaa(); avaaReika(kierros.reika || 0); } else avaaKenttalehti(); };
+$('syota-matka').onclick = () => {
+  const v = parseFloat(String(prompt('Etäisyys lipulle metreinä:', kohde ? Math.round(kohde.m) : '') || '').replace(',', '.'));
+  if (v > 0 && v < 700) { kohde = { m: v, tapa: 'käsin' }; lopetaGps(); }
+  avaaLehti(null); naytaKohde();
+};
+const luku = (id, a, b, oletus) => { const v = parseFloat(String($(id).value).replace(',', '.')); return v >= a && v <= b ? v : oletus; };
+$('a-lippu').onchange = () => { A.lippu = luku('a-lippu', 0.5, 5, A.lippu); talleta(); };
+$('a-silma').onchange = () => { A.silma = luku('a-silma', 0.3, 2.5, A.silma); talleta(); };
+$('a-muoto').onchange = () => { A.muoto = $('a-muoto').value; talleta(); };
+$('a-maki').onchange = () => { A.maki = +$('a-maki').value; talleta(); };
+$('kalibroi').onclick = async () => {
+  const korkeus = luku('k-korkeus', 0.2, 20, NaN), matka = luku('k-matka', 2, 300, NaN);
+  if (!(korkeus > 0) || !(matka > 0)) { alert('Anna kohteen korkeus ja etäisyys.'); return; }
+  await asentolupa();
+  avaaLehti(null); asetaZoom(1);
+  setTimeout(() => aloitaMittaus({ korkeus, matka }), 150);
+};
+
+function piirraMailat() {
+  $('mailalista').replaceChildren(...A.mailat.map((m, i) => {
+    const r = document.createElement('div'); r.className = 'mailarivi';
+    const n = Object.assign(document.createElement('input'), { type: 'text', value: m.nimi, placeholder: 'Maila', maxLength: 20 });
+    const p = Object.assign(document.createElement('input'), { type: 'number', value: m.m, inputMode: 'numeric', placeholder: 'm' });
+    const x = Object.assign(document.createElement('button'), { textContent: '×', title: 'Poista' });
+    n.onchange = () => { m.nimi = n.value.trim(); talleta(); };
+    p.onchange = () => { m.m = rajaa(parseFloat(p.value) || 0, 0, 400); talleta(); };
+    x.onclick = () => { A.mailat.splice(i, 1); talleta(); piirraMailat(); };
+    r.append(n, p, x); return r;
+  }));
+}
+$('lisaa-maila').onclick = () => { A.mailat.push({ nimi: '', m: 0 }); talleta(); piirraMailat(); };
+$('oletusmailat').onclick = () => { if (confirm('Korvataanko omat mailat esimerkkiarvoilla?')) { A.mailat = OLETUSMAILAT.map(m => ({ ...m })); talleta(); piirraMailat(); } };
+
+// ---------------------------------------------------------------- GPS
+let oma = null, gpsSeuranta = null, valittuGreeni = null;
+function lopetaGps() { valittuGreeni = null; }
+function seuraaPaikkaa() {
+  if (gpsSeuranta != null || !navigator.geolocation) return;
+  gpsSeuranta = navigator.geolocation.watchPosition(p => {
+    oma = { lat: p.coords.latitude, lon: p.coords.longitude, tarkkuus: p.coords.accuracy };
+    if (valittuGreeni) { asetaGpsKohde(); naytaKohde(); }
+    if (!$('reika').hidden) { automaattireika(); piirraReika(); }
+  }, e => { $('k-tila').textContent = 'Sijaintia ei saatu: ' + e.message; }, { enableHighAccuracy: true, maximumAge: 2000, timeout: 20000 });
+}
+function asetaGpsKohde() {
+  const m = greeninMatkat(valittuGreeni, oma);
+  kohde = { m: m.keski, tapa: 'gps', etu: m.etu, taka: m.taka, tarkkuus: oma.tarkkuus, nimi: greeninNimi(valittuGreeni) };
+}
+const greeninNimi = g => g.reika ? `Reikä ${g.reika}` + (g.par ? `, par ${g.par}` : '') : (g.nimi || 'Greeni');
+
+// ---------------------------------------------------------------- kentät: sovelluksen mukana kulkeva Suomen kenttäluettelo
+let kentat = [], kentta = null, luettelo = null, mallit = [];
+let kierros = null;        // { id, alku, reika, tulos: { reiän järjestysnumero: lyönnit }, lippu: { reikä: [u, w] } }
+try {
+  kentat = JSON.parse(localStorage.getItem('golfapuri-kentat') || '[]');
+  kentta = kentat.find(k => k.id === localStorage.getItem('golfapuri-kentta')) || null;
+  kierros = JSON.parse(localStorage.getItem('golfapuri-kierros') || 'null');
+} catch (e) {}
+function talletaKentat() {
+  kentat = kentat.slice(0, 6);
+  for (;;) {
+    try { localStorage.setItem('golfapuri-kentat', JSON.stringify(kentat)); break; }
+    catch (e) { if (kentat.length <= 1) break; kentat.pop(); }                 // muisti täynnä: vanhin pois
+  }
+  localStorage.setItem('golfapuri-kentta', kentta ? kentta.id : '');
+}
+const talletaKierros = () => localStorage.setItem('golfapuri-kierros', JSON.stringify(kierros));
+const malli = i => mallit[i] || (mallit[i] = reikaMalli(kentta, i));
+const vainGreenit = k => k.reiat.length > 0 && k.reiat.every(r => r.viiva.length === 2 && r.viiva[0][0] === r.viiva[1][0] && r.viiva[0][1] === r.viiva[1][1]);
+const reianNimi = (r, i) => r.nro ? `Reikä ${r.nro}` + (r.rata && kentta.reiat.some(x => x.rata && x.rata !== 'A') ? ` (rata ${r.rata})` : '') : (r.nimi || `Greeni ${i + 1}`);
+
+async function lataaLuettelo() {
+  if (luettelo) return;
+  const r = await fetch('kentat/index.json');
+  if (!r.ok) throw new Error('kenttäluetteloa ei löytynyt (' + r.status + ')');
+  luettelo = await r.json();
+  $('k-otsikko').textContent = `Suomen golfkentät (${luettelo.kentat.length})`;
+  $('k-paivitetty').textContent = `Aineisto päivitetty ${luettelo.paivitetty}.`;
+}
+async function valitseKentta(k) {
+  $('k-tila').textContent = `Ladataan: ${k.nimi}…`;
+  try {
+    let uusi = kentat.find(x => x.id === k.id);
+    if (!uusi) {
+      const r = await fetch(`kentat/${k.id}.json`);
+      if (!r.ok) throw new Error('kentän tiedostoa ei löytynyt (' + r.status + ')');
+      uusi = await r.json();
+    }
+    kentat = [uusi].concat(kentat.filter(x => x.id !== uusi.id)); kentta = uusi; mallit = [];
+    talletaKentat();
+    $('k-tila').textContent = ''; $('k-haku').value = '';
+    piirraKenttalehti(); $('kentta').querySelector('.sis').scrollTop = 0;
+  } catch (e) { $('k-tila').textContent = 'Kentän lataus ei onnistunut: ' + (e.message || e) + '. Kenttä pitää avata kerran verkossa, sen jälkeen se toimii ilman verkkoa.'; }
+}
+function kenttarivi(otsikko, lisa, painettu, oikea) {
+  const d = document.createElement('div'); d.className = 'kortti greeni';
+  const t = document.createElement('div'); t.style.flex = '1';
+  const n = document.createElement('div'); n.textContent = otsikko; n.style.fontWeight = '600';
+  const s = document.createElement('span'); s.textContent = lisa;
+  t.append(n, s); d.append(t); d.onclick = painettu;
+  if (oikea != null) { const b = document.createElement('b'); b.textContent = oikea; b.style.cssText = 'min-width:0;font-size:24px'; d.append(b); }
+  return d;
+}
+function piirraLista() {
+  if (!luettelo) return;
+  const haku = $('k-haku').value.trim().toLowerCase();
+  let l = luettelo.kentat.filter(k => !haku || (k.nimi + ' ' + k.paikka).toLowerCase().includes(haku));
+  if (oma) { for (const k of l) k.km = matkaMetreina(oma, k) / 1000; l = l.slice().sort((a, b) => a.km - b.km); }
+  const n = l.length; l = l.slice(0, 40);
+  if (!$('k-tila').textContent.startsWith('Ladataan') && !$('k-tila').textContent.startsWith('Kentän lataus'))
+    $('k-tila').textContent = n ? (n > l.length ? `Näytetään ${l.length} / ${n}. Tarkenna hakua.` : '') : 'Hakua vastaavaa kenttää ei löytynyt.';
+  $('k-lista').replaceChildren(...l.map(k => kenttarivi(k.nimi, [k.paikka, k.reikia ? `${k.reikia} reikää` : `${k.greeneja} greeniä, ei väyliä`, oma && `${fi(k.km, k.km < 20 ? 1 : 0)} km`].filter(Boolean).join(' · '), () => valitseKentta(k))));
+}
+$('k-haku').oninput = piirraLista;
+$('k-lahin').onclick = async () => {
+  $('k-tila').textContent = 'Haetaan sijaintia…';
+  try {
+    const p = await new Promise((ok, ei) => navigator.geolocation.getCurrentPosition(ok, ei, { enableHighAccuracy: true, timeout: 20000 }));
+    oma = { lat: p.coords.latitude, lon: p.coords.longitude, tarkkuus: p.coords.accuracy };
+    seuraaPaikkaa(); $('k-tila').textContent = ''; piirraLista();
+  } catch (e) { $('k-tila').textContent = 'Sijaintia ei saatu: ' + (e.message || e); }
+};
+function kierroksenSumma() {
+  let lyonnit = 0, par = 0, pelattu = 0;
+  if (kierros && kentta && kierros.id === kentta.id) for (const [i, n] of Object.entries(kierros.tulos)) if (n > 0 && kentta.reiat[i]) { lyonnit += n; pelattu++; par += parseInt(kentta.reiat[i].par) || 0; }
+  return { lyonnit, par, pelattu, teksti: pelattu ? `${lyonnit} lyöntiä, ${pelattu} reikää` + (par ? ` (${lyonnit - par > 0 ? '+' : ''}${lyonnit - par})` : '') : '' };
+}
+function piirraKenttalehti() {
+  const v = $('k-valittu');
+  if (!kentta) { v.replaceChildren(); $('k-reiat').replaceChildren(); return; }
+  const k = document.createElement('div'); k.className = 'kortti'; k.style.borderColor = 'var(--korostus)';
+  const h = document.createElement('h2'); h.textContent = kentta.nimi; h.style.fontSize = '18px';
+  const kaynnissa = kierros && kierros.id === kentta.id, summa = kierroksenSumma();
+  const t = Object.assign(document.createElement('div'), { className: 'himmea', textContent: !kentta.reiat.length ? 'Kentästä ei ole karttaa.' : vainGreenit(kentta) ? `Kartassa on vain greenit (${kentta.reiat.length}), ei väyliä: valitse greeni käsin.` : `${kentta.reiat.length} reikää` + (summa.teksti ? ` · kierros: ${summa.teksti}` : '') });
+  const napit = document.createElement('div'); napit.style.cssText = 'display:flex;gap:8px;margin-top:10px';
+  const a = Object.assign(document.createElement('button'), { className: 'paa', textContent: kaynnissa ? 'Jatka kierrosta' : 'Aloita kierros' }); a.style.flex = '1';
+  a.onclick = () => { if (!kaynnissa) { kierros = { id: kentta.id, alku: new Date().toISOString(), reika: 0, tulos: {}, lippu: {} }; talletaKierros(); } seuraaPaikkaa(); avaaReika(kierros.reika || 0); };
+  napit.append(a);
+  if (kaynnissa) { const u = Object.assign(document.createElement('button'), { textContent: 'Uusi kierros' }); u.style.cssText = 'background:#08180f;border:1px solid var(--reuna)';
+    u.onclick = () => { if (confirm('Aloitetaanko uusi kierros? Nykyisen kierroksen tulokset poistetaan.')) { kierros = null; localStorage.removeItem('golfapuri-kierros'); piirraKenttalehti(); } }; napit.append(u); }
+  k.append(h, t); if (kentta.reiat.length) k.append(napit);
+  v.replaceChildren(k);
+  $('k-reiat').replaceChildren(...kentta.reiat.map((r, i) => {
+    const m = malli(i), tulos = kaynnissa && kierros.tulos[i] > 0 ? kierros.tulos[i] : null;
+    return kenttarivi(reianNimi(r, i) + (r.nro && r.nimi ? ` · ${r.nimi}` : ''), [r.par && `par ${r.par}`, m.pituus > 1 && `${Math.round(m.pituus)} m`, r.hcp && `hcp ${r.hcp}`].filter(Boolean).join(' · '), () => { seuraaPaikkaa(); avaaReika(i, true); }, tulos);
+  }));
+}
+async function avaaKenttalehti() {
+  avaaLehti('kentta'); piirraKenttalehti();
+  try { await lataaLuettelo(); piirraLista(); } catch (e) { $('k-tila').textContent = 'Kenttäluettelon lataus ei onnistunut: ' + (e.message || e); }
+}
+
+// ---------------------------------------------------------------- kierros: reikänäkymä golfkellon tapaan
+let R = null;                    // { i, m (malli), piste:[u,w]|null, s (sovitus) }
+let kokoVayla = false, lyonti = null, viimeLyonti = null, autoTauko = 0, autoEhdokas = null;
+const rk = $('r-kartta'), rx = rk.getContext('2d');
+const VARIT = { fairway: '#4f9a4a', green: '#8fd97f', bunker: '#e8d9a0', water: '#3f86c9', tee: '#b9d9a8' };
+function avaaReika(i, kasin) {
+  i = rajaa(i, 0, kentta.reiat.length - 1);
+  R = { i, m: malli(i), piste: null };
+  if (kasin) autoTauko = Date.now() + 120000;            // käsin valittu reikä pysyy hetken, vaikka GPS olisi eri mieltä
+  if (kierros && kierros.id === kentta.id) { kierros.reika = i; talletaKierros(); }
+  avaaLehti('reika');
+  const r = R.m.r;
+  $('r-otsikko').textContent = reianNimi(r, i) + (r.par ? ` · par ${r.par}` : '') + (r.hcp ? ` · hcp ${r.hcp}` : '');
+  requestAnimationFrame(piirraReika);
+}
+// Reiän vaihto sijainnin mukaan, kun kaksi peräkkäistä paikannusta on samaa mieltä:
+//  a) seuraavan reiän tiillä (alle 40 m ja lähempänä tiitä kuin nykyisen reiän greeniä), kun nykyinen reikä on pelattu
+//     tai ollaan sivussa sen väylältä -> seuraava reikä
+//  b) nykyisen reiän greenillä on käyty tai tulos on merkitty, ja ollaan selvästi lähempänä seuraavan reiän väylää -> seuraava reikä
+//  c) ollaan kaukana (yli 80 m) nykyisestä väylästä ja jonkin muun reiän väylällä -> se reikä (esim. aloitus reiältä 10)
+// Vierekkäiset väylät ovat usein vain 50 m päässä toisistaan, joten pelkkä "lähin väylä" vaihtaisi reikää vinon lyönnin jälkeen.
+let kaynytGreenilla = {};
+function automaattireika() {
+  if (!R || !oma || !kentta || vainGreenit(kentta) || Date.now() < autoTauko || kentta.reiat.length < 2) return;
+  const n = kentta.reiat.length, nyt = malli(R.i), seur = (R.i + 1) % n;
+  const paikka = i => malli(i).ll2uw([oma.lat, oma.lon]);
+  const vaylalle = i => matkaViivaan(paikka(i), malli(i).viiva.concat([malli(i).maali]));
+  const pNyt = paikka(R.i), greenille = Math.hypot(pNyt[0] - nyt.maali[0], pNyt[1] - nyt.maali[1]);
+  if (greenille < 25) kaynytGreenilla[R.i] = true;
+  const pelattu = kaynytGreenilla[R.i] || (kierros && kierros.id === kentta.id && kierros.tulos[R.i] > 0);
+  const pSeur = paikka(seur), tiille = Math.hypot(pSeur[0] - malli(seur).viiva[0][0], pSeur[1] - malli(seur).viiva[0][1]);
+  const dNyt = vaylalle(R.i);
+  let uusi = null;
+  if (tiille < 40 && tiille < greenille && (pelattu || dNyt > 30)) uusi = seur;     // tii voi olla nykyisen väylän vieressä
+  else if (pelattu && vaylalle(seur) + 25 < dNyt) uusi = seur;
+  else if (dNyt > 80) { let pm = 30; for (let i = 0; i < n; i++) { const d = vaylalle(i); if (d < pm) { pm = d; uusi = i; } } }
+  if (uusi == null || uusi === R.i) { autoEhdokas = null; return; }
+  if (autoEhdokas === uusi) { autoEhdokas = null; navigator.vibrate?.(120); avaaReika(uusi); } else autoEhdokas = uusi;
+}
+// lähtöpaikka: oma sijainti, jos se on reiän alueella, muuten tii
+function reikaLahto() {
+  if (oma) { const p = R.m.ll2uw([oma.lat, oma.lon]), b = R.m.raja; if (p[0] > b.u0 - 150 && p[0] < b.u1 + 150 && p[1] > b.w0 - 150 && p[1] < b.w1 + 150) return { p, gps: true }; }
+  return { p: R.m.viiva[0], gps: false };
+}
+const reianLippu = () => (kierros && kentta && kierros.id === kentta.id && kierros.lippu?.[R.i]) || null;
+function pisteMonikulmiossa(p, q) {
+  let sis = false;
+  for (let i = 0, j = q.length - 1; i < q.length; j = i++) if ((q[i][1] > p[1]) !== (q[j][1] > p[1]) && p[0] < (q[j][0] - q[i][0]) * (p[1] - q[i][1]) / (q[j][1] - q[i][1]) + q[i][0]) sis = !sis;
+  return sis;
+}
+function piirraReika() {
+  if (!R || $('reika').hidden) return;
+  const dpr = Math.min(devicePixelRatio || 1, 2), W = rk.clientWidth, H = rk.clientHeight, b = R.m.raja;
+  if (!W || !H) return;
+  if (rk.width !== Math.round(W * dpr) || rk.height !== Math.round(H * dpr)) { rk.width = Math.round(W * dpr); rk.height = Math.round(H * dpr); }
+  const lahto = reikaLahto(), keskiG = R.m.maali, lippu = reianLippu(), maali = lippu || keskiG;
+  const et = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1]);
+  // näkymä: koko väylä tii alhaalla, tai lähestyminen omasta paikasta niin, että greeni on suoraan ylhäällä
+  const lahestyminen = !kokoVayla && lahto.gps && et(lahto.p, R.m.viiva[0]) > 30 && et(lahto.p, keskiG) > 8;
+  let fii = 0, cu, cw, k;
+  if (lahestyminen) {
+    fii = Math.atan2(keskiG[0] - lahto.p[0], keskiG[1] - lahto.p[1]);
+    const d = et(lahto.p, keskiG);
+    k = Math.min(H / (d + 30 + 28), W / 110); cu = 0; cw = (30 - d - 28) / 2;        // kierretyssä koordinaatistossa greeni on origossa
+  } else { k = Math.min(W / (b.u1 - b.u0), H / (b.w1 - b.w0)); cu = (b.u0 + b.u1) / 2 - keskiG[0]; cw = (b.w0 + b.w1) / 2 - keskiG[1]; }
+  const cf = Math.cos(fii), sf = Math.sin(fii);
+  const ruutu = q => { const du = q[0] - keskiG[0], dw = q[1] - keskiG[1]; return [W / 2 + (du * cf - dw * sf - cu) * k, H / 2 - (du * sf + dw * cf - cw) * k]; };
+  R.s = { karttaan: (x, y) => { const a = (x - W / 2) / k + cu, c = (H / 2 - y) / k + cw; return [keskiG[0] + a * cf + c * sf, keskiG[1] - a * sf + c * cf]; } };
+  rx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  rx.fillStyle = '#1d4a2a'; rx.fillRect(0, 0, W, H);
+  const polku = q => { rx.beginPath(); q.forEach((x, j) => { const r = ruutu(x); j ? rx.lineTo(r[0], r[1]) : rx.moveTo(r[0], r[1]); }); };
+  for (const t of ['water', 'fairway', 'tee', 'bunker', 'green']) { rx.fillStyle = VARIT[t]; for (const a of R.m.alueet) if (a.t === t) { polku(a.q); rx.closePath(); rx.fill(); } }
+  const teksti = (t, x, y, vari = '#fff', koko = 13) => { rx.font = `700 ${koko}px system-ui, sans-serif`; rx.textAlign = 'center'; rx.lineWidth = 3.5; rx.strokeStyle = 'rgba(0,0,0,.75)'; rx.strokeText(t, x, y); rx.fillStyle = vari; rx.fillText(t, x, y); };
+  // layup-kaaret: 50, 100, 150 ja 200 m greenin keskeltä
+  const gr = ruutu(keskiG), matkaG = et(lahto.p, keskiG), suunta = Math.atan2(ruutu(lahto.p)[1] - gr[1], ruutu(lahto.p)[0] - gr[0]);
+  rx.strokeStyle = 'rgba(255,255,255,.55)'; rx.lineWidth = 1.5; rx.setLineDash([5, 5]);
+  for (const r of [50, 100, 150, 200]) if (r < matkaG - 25) {
+    rx.beginPath(); rx.arc(gr[0], gr[1], r * k, suunta - 0.5, suunta + 0.5); rx.stroke();
+    rx.setLineDash([]); teksti(String(r), gr[0] + Math.cos(suunta + 0.56) * r * k, gr[1] + Math.sin(suunta + 0.56) * r * k + 4, 'rgba(255,255,255,.9)', 11); rx.setLineDash([5, 5]);
+  }
+  // reiän keskilinja ohuena
+  rx.strokeStyle = 'rgba(255,255,255,.3)'; rx.lineWidth = 1.5; polku(R.m.viiva); rx.stroke(); rx.setLineDash([]);
+  // esteet: matka etureunaan ja yli; vain tämän väylän esteet, eikä tekstejä päällekkäin
+  const esteet = R.m.alueet.filter(a => a.t === 'bunker' || a.t === 'water').map(a => {
+    const c = [a.q.reduce((s, q) => s + q[0], 0) / a.q.length, a.q.reduce((s, q) => s + q[1], 0) / a.q.length];
+    return { a, c, m: alueenMatkat(a.q, lahto.p) };
+  }).filter(e => e.m.lahin > 25 && e.m.lahin < matkaG + 40 && matkaViivaan(e.c, R.m.viiva.concat([keskiG])) < 45 && et(e.c, keskiG) < matkaG + 30).sort((x, y) => x.m.lahin - y.m.lahin);
+  const merkityt = [];
+  for (const e of esteet) {
+    const [x, y] = ruutu(e.c);
+    if (x < 20 || x > W - 20 || y < 12 || y > H - 6 || merkityt.length >= 10 || merkityt.some(q => Math.abs(q[0] - x) < 58 && Math.abs(q[1] - y) < 14)) continue;
+    merkityt.push([x, y]);
+    teksti(`${Math.round(e.m.lahin)}–${Math.round(e.m.kaukaisin)}`, x, y + 4, e.a.t === 'water' ? '#d7ecff' : '#fff3c4', 11);
+  }
+  // punainen lyöntilinja: lähtö -> (valittu piste) -> lippu tai greenin keskikohta
+  const reitti = [lahto.p].concat(R.piste ? [R.piste] : [], [maali]).map(ruutu);
+  for (const [vari, lev] of [['rgba(0,0,0,.5)', 7], ['#ff2d2d', 4]]) {
+    rx.strokeStyle = vari; rx.lineWidth = lev; rx.lineCap = 'round'; rx.lineJoin = 'round';
+    rx.beginPath(); reitti.forEach((q, j) => j ? rx.lineTo(q[0], q[1]) : rx.moveTo(q[0], q[1])); rx.stroke();
+  }
+  const pallo = (q, sade, taytto) => { rx.fillStyle = taytto; rx.strokeStyle = '#ff2d2d'; rx.lineWidth = 3; rx.beginPath(); rx.arc(q[0], q[1], sade, 0, 7); rx.fill(); rx.stroke(); };
+  pallo(reitti[0], 7, lahto.gps ? '#3aa0ff' : '#fff');
+  const loppu = reitti[reitti.length - 1];
+  if (lippu) { rx.strokeStyle = '#fff'; rx.lineWidth = 2.5; rx.beginPath(); rx.moveTo(loppu[0], loppu[1]); rx.lineTo(loppu[0], loppu[1] - 20); rx.stroke();
+               rx.fillStyle = '#f4d35e'; rx.beginPath(); rx.moveTo(loppu[0], loppu[1] - 20); rx.lineTo(loppu[0] + 13, loppu[1] - 15); rx.lineTo(loppu[0], loppu[1] - 10); rx.fill(); }
+  else { rx.fillStyle = '#ff2d2d'; rx.beginPath(); rx.arc(loppu[0], loppu[1], 5, 0, 7); rx.fill(); }
+  // luvut
+  const gm = R.m.green ? alueenMatkat(R.m.green.q, lahto.p) : null, keski = et(lahto.p, keskiG), paaluku = et(lahto.p, maali);
+  $('r-etu').textContent = gm ? Math.round(gm.lahin) : '–'; $('r-taka').textContent = gm ? Math.round(gm.kaukaisin) : '–';
+  $('r-keskinimi').textContent = lippu ? 'LIPPU' : 'KESKI'; $('r-keski').textContent = Math.round(paaluku);
+  const e1 = ehdotaMaila(A.mailat, paaluku);
+  const rivit = [];
+  if (R.piste) {
+    const m1 = et(lahto.p, R.piste), m2 = et(R.piste, maali), a = ehdotaMaila(A.mailat, m1), c = ehdotaMaila(A.mailat, m2), q = ruutu(R.piste);
+    pallo(q, 6, '#fff'); teksti(`${Math.round(m1)}`, q[0], q[1] - 12, '#fff', 15);
+    $('r-maila').textContent = `Pisteeseen ${Math.round(m1)} m` + (a ? ` · ${a.maila.nimi}` : '') + ` → siitä ${Math.round(m2)} m` + (c ? ` · ${c.maila.nimi}` : '');
+  } else {
+    const pisin = A.mailat.reduce((a, x) => x.nimi && x.m > a ? x.m : a, 0);
+    $('r-maila').textContent = !e1 ? '' : paaluku > pisin + 7 ? `${e1.maila.nimi} ${pisin} m · sen jälkeen jää ${Math.round(paaluku - pisin)} m` : `${e1.maila.nimi} · ${e1.lisa.split('\n')[0]}`;
+  }
+  if (lyonti && oma) rivit.push(`Lyönnin pituus ${Math.round(matkaMetreina(lyonti, oma))} m`);
+  else if (viimeLyonti != null) rivit.push(`Edellinen lyönti ${Math.round(viimeLyonti)} m`);
+  rivit.push(lahto.gps ? `GPS ±${Math.round(oma.tarkkuus)} m` + (lahestyminen ? '' : ' · koko väylä') : (oma ? 'Et ole tämän reiän alueella: matkat tiiltä' : 'Ei sijaintia: matkat tiiltä') + (R.m.pituus > 1 ? ` · reiän pituus ${Math.round(R.m.pituus)} m` : ''));
+  $('r-tiedot').textContent = rivit.join(' · ');
+  $('r-tyhjenna').disabled = !R.piste && !lippu;
+  $('r-nakyma').textContent = kokoVayla ? 'Lähestyminen' : 'Koko väylä';
+  $('r-lyonti').textContent = lyonti ? 'Lopeta mittaus' : 'Mittaa lyönti'; $('r-lyonti').classList.toggle('paalla', !!lyonti);
+  const kaynnissa = kierros && kierros.id === kentta.id, n = kaynnissa ? kierros.tulos[R.i] || 0 : 0;
+  $('r-lyonnit').textContent = n || '–';
+  $('r-yhteensa').textContent = (kaynnissa && kierroksenSumma().teksti || 'Tuloskortti') + ' ›';
+}
+// napautus: greenillä asettaa lipun paikan, muualla välipisteen (layup)
+rk.addEventListener('pointerdown', e => {
+  if (!R?.s) return;
+  const o = rk.getBoundingClientRect(), p = R.s.karttaan(e.clientX - o.left, e.clientY - o.top);
+  if (R.m.green && pisteMonikulmiossa(p, R.m.green.q) && kierros && kierros.id === kentta.id) { kierros.lippu = kierros.lippu || {}; kierros.lippu[R.i] = p; talletaKierros(); R.piste = null; }
+  else R.piste = p;
+  piirraReika();
+});
+$('r-tyhjenna').onclick = () => { if (R.piste) R.piste = null; else if (reianLippu()) { delete kierros.lippu[R.i]; talletaKierros(); } piirraReika(); };
+$('r-nakyma').onclick = () => { kokoVayla = !kokoVayla; piirraReika(); };
+$('r-ed').onclick = () => avaaReika((R.i + kentta.reiat.length - 1) % kentta.reiat.length, true);
+$('r-seur').onclick = () => avaaReika((R.i + 1) % kentta.reiat.length, true);
+$('r-lyonti').onclick = () => {
+  if (lyonti) { if (oma) viimeLyonti = matkaMetreina(lyonti, oma); lyonti = null; }
+  else if (oma) lyonti = { lat: oma.lat, lon: oma.lon };
+  else { $('r-tiedot').textContent = 'Lyönnin mittaus tarvitsee sijainnin. Odota, että GPS löytää paikan.'; return; }
+  piirraReika();
+};
+function muutaTulosta(d) {
+  if (!kierros || kierros.id !== kentta.id) { kierros = { id: kentta.id, alku: new Date().toISOString(), reika: R.i, tulos: {}, lippu: {} }; }
+  const par = parseInt(R.m.r.par) || 4, nyt = kierros.tulos[R.i] || 0;
+  kierros.tulos[R.i] = nyt ? Math.max(0, nyt + d) : (d > 0 ? par : 0);        // ensimmäinen painallus antaa parin
+  if (!kierros.tulos[R.i]) delete kierros.tulos[R.i];
+  talletaKierros(); piirraReika();
+}
+$('r-plus').onclick = () => muutaTulosta(1);
+$('r-yhteensa').onclick = () => avaaKenttalehti();
+$('r-miinus').onclick = () => muutaTulosta(-1);
+$('r-kamera').onclick = () => {          // reiän greeni kameranäkymän kohteeksi
+  const m = R.m, r = m.r, c = m.uw2ll(m.maali), lahto = reikaLahto();
+  valittuGreeni = { lat: c[0], lon: c[1], reuna: (m.green ? m.green.ll : [c]).map(q => ({ lat: q[0], lon: q[1] })), reika: r.nro || '', nimi: reianNimi(r, R.i), par: r.par };
+  if (lahto.gps) asetaGpsKohde();
+  else { const gm = m.green ? alueenMatkat(m.green.q, lahto.p) : null, d = Math.hypot(lahto.p[0] - m.maali[0], lahto.p[1] - m.maali[1]);
+         kohde = { m: d, tapa: 'gps', etu: gm ? gm.lahin : d, taka: gm ? gm.kaukaisin : d, nimi: greeninNimi(valittuGreeni) + ' tiiltä' }; }
+  avaaLehti(null); naytaKohde();
+};
+addEventListener('resize', () => piirraReika());
+
+// ---------------------------------------------------------------- käynnistys
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+naytaKohde();
+avaaKamera();
+piirra();
+window.golfapuri = { etaisyysKorkeudesta, ehdotaMaila, lentorata, reikaMalli, alueenMatkat, matkaViivaan, greeninMatkat, matkaMetreina };   // testejä varten
+</script>
+</body>
+</html>
